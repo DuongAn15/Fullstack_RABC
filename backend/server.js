@@ -1,0 +1,32 @@
+require('dotenv').config();
+const express = require('express');
+const mongoose = require('mongoose');
+const cors = require('cors');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const { User, Role, Permission } = require('./models');
+const app = express();
+const api = express.Router();
+const origins = (process.env.CORS_ORIGINS || '').split(',').map(x => x.trim()).filter(Boolean);
+app.use(cors({origin: (origin, cb) => cb(null, !origin || origins.includes(origin)), methods:['GET','POST','PATCH','PUT','DELETE','OPTIONS']}));
+app.use(express.json());
+const wrap = fn => (req,res,next) => Promise.resolve(fn(req,res,next)).catch(next);
+class HttpError extends Error { constructor(status, code, message, details) { super(message); this.status=status; this.code=code; this.details=details; } }
+const fail = (status,code,message,details) => { throw new HttpError(status,code,message,details); };
+const issue = (field, issue, message) => ({field,issue,message});
+const invalid = details => fail(400,'VALIDATION_ERROR','Dữ liệu đầu vào không hợp lệ.',details);
+const idOK = id => mongoose.isValidObjectId(id);
+const str = v => typeof v === 'string';
+const keys = (body,allowed,errors) => { if (!body || typeof body !== 'object' || Array.isArray(body)) { errors.push(issue('body','INVALID_VALUE','Body phải là object.')); return; } for (const k of Object.keys(body)) if (!allowed.includes(k)) errors.push(issue(k,'FIELD_NOT_ALLOWED','Trường không được phép.')); };
+const userView = u => ({id:String(u._id),email:u.email,fullName:u.fullName,phone:u.phone ?? null,status:u.status,roles:(u.roles || []).filter(Boolean).map(r=>({id:String(r._id),code:r.code,name:r.name})),lastLoginAt:u.lastLoginAt,createdAt:u.createdAt,updatedAt:u.updatedAt});
+const perms = user => [...new Set(user.roles.filter(Boolean).flatMap(r=>r.permissions))].sort();
+const requirePermission = p => (req,res,next) => { if (!req.permissions.includes(p)) return next(new HttpError(403,'FORBIDDEN','Bạn không có quyền thực hiện thao tác này.')); next(); };
+api.post('/auth/tokens',wrap(async(req,res)=>{ const {grantType,email,password}=req.body||{}; const errors=[]; if (grantType!=='password') errors.push(issue('grantType','UNSUPPORTED','grantType phải là password.')); if (!str(email)||!email.trim()) errors.push(issue('email','REQUIRED','Thiếu email.')); if (!str(password)||!password) errors.push(issue('password','REQUIRED','Thiếu mật khẩu.')); if (errors.length) invalid(errors); const u=await User.findOne({email:email.trim().toLowerCase(),status:{$ne:'deleted'}}).select('+passwordHash'); if (!u || !(await bcrypt.compare(password,u.passwordHash))) fail(401,'INVALID_CREDENTIALS','Email hoặc mật khẩu không đúng.'); if(u.status==='locked') fail(403,'ACCOUNT_LOCKED','Tài khoản đã bị khóa.'); u.lastLoginAt=new Date(); await u.save(); const ttl=Number(process.env.ACCESS_TOKEN_TTL||3600); res.set('Cache-Control','no-store').json({tokenType:'Bearer',accessToken:jwt.sign({sub:String(u._id)},process.env.JWT_SECRET,{expiresIn:ttl}),expiresIn:ttl}); }));
+api.use(wrap(async(req,res,next)=>{ const m=/^Bearer\s+(.+)$/i.exec(req.get('Authorization')||''); if (!m) fail(401,'UNAUTHENTICATED','Vui lòng đăng nhập.'); let payload; try { payload=jwt.verify(m[1],process.env.JWT_SECRET); } catch(e) { fail(401,e.name==='TokenExpiredError'?'TOKEN_EXPIRED':'INVALID_TOKEN','Phiên đăng nhập không hợp lệ hoặc đã hết hạn.'); } if (!idOK(payload.sub)) fail(401,'INVALID_TOKEN','Token không hợp lệ.'); const u=await User.findOne({_id:payload.sub,status:'active'}).populate('roles'); if (!u) fail(401,'INVALID_TOKEN','Người dùng không còn hoạt động.'); req.user=u; req.permissions=perms(u); next(); }));
+api.get('/me',(req,res)=>res.json({...userView(req.user),permissions:req.permissions}));
+app.use('/api/v1',api);
+app.use((req,res,next)=>next(new HttpError(404,'ENDPOINT_NOT_FOUND','Endpoint không tồn tại.')));
+app.use((err,req,res,next)=>{ let e=err; if(err.type==='entity.parse.failed') e=new HttpError(400,'MALFORMED_JSON','JSON không hợp lệ.'); else if(err.code===11000) { const role=!!err.keyPattern?.code; e=new HttpError(409,role?'ROLE_CODE_EXISTS':'EMAIL_ALREADY_EXISTS',role?'Mã vai trò đã tồn tại.':'Email đã tồn tại.'); } else if(!(err instanceof HttpError)) { console.error(err); e=new HttpError(500,'INTERNAL_ERROR','Lỗi máy chủ.'); } const error={code:e.code,message:e.message}; if(e.details) error.details=e.details; res.status(e.status).json({error}); });
+async function start(){ if(!process.env.MONGODB_URI||!process.env.JWT_SECRET) throw new Error('Cần cấu hình MONGODB_URI và JWT_SECRET.'); await mongoose.connect(process.env.MONGODB_URI); app.listen(Number(process.env.PORT||3001),()=>console.log('API đang chạy tại cổng '+(process.env.PORT||3001))); }
+if(require.main===module) start().catch(err=>{console.error(err.message);process.exitCode=1;});
+module.exports=app;
