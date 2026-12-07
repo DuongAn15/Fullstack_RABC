@@ -15,16 +15,6 @@ Danh mục quyền và vai trò hệ thống được seed lại theo ma trận 
 
 Import `postman_collection.json` vào Postman, cấu hình biến collection theo hướng dẫn trong mô tả collection. Các test thay đổi dữ liệu: dùng cơ sở dữ liệu thử nghiệm và chạy theo thứ tự. Cần chuẩn bị ảnh chụp ba vai trò thực tế để nộp.
 
-## Triển khai GitHub Pages và Render
+Collection có thư mục **Chuẩn bị** để lấy token và ID. Trong Postman, đặt `baseUrl` (mặc định `http://localhost:3001/api/v1`) và các biến `adminEmail`, `adminPassword`, `managerEmail`, `managerPassword`, `auditorEmail`, `auditorPassword`, `memberEmail`, `memberPassword`. Đặt `customRoleCode` nếu vai trò tùy chỉnh đang được gán khác `tro-giang`. Chạy cả collection từ đầu trên database kiểm thử. T15 tạm thu hồi vai trò quản lý và khôi phục lại ở request kế tiếp. T17 xóa mềm người dùng thử nghiệm. Seed minh họa có một tài khoản trợ giảng mang vai trò `tro-giang`, dùng để chuẩn bị T21 và T22.
 
-Frontend: `https://rabc.it2tranduongan20235256.id.vn`; API: `https://api.rabc.it2tranduongan20235256.id.vn/api/v1`. Trước khi xuất bản, thay dữ liệu mẫu trong seed, đặc biệt mật khẩu mặc định: không đưa các tài khoản có mật khẩu mặc định lên Internet.
-
-1. Đẩy mã nguồn lên nhánh `main` của GitHub. Trong Settings → Pages, chọn source **GitHub Actions** và đặt custom domain `rabc.it2tranduongan20235256.id.vn`. Workflow `.github/workflows/pages.yml` chỉ xuất bản thư mục `frontend/`.
-2. Trên Render, tạo Blueprint từ repository để dùng `render.yaml`, cung cấp `MONGODB_URI` trong giao diện khi được hỏi. JWT_SECRET được Render sinh tự động; không commit secrets. Kiểm tra gói Render trước khi tạo. Cũng có thể tạo Web Service thủ công: root directory `backend`, build `npm install`, start `npm start`, khai báo `MONGODB_URI`, `JWT_SECRET`, `ACCESS_TOKEN_TTL=3600`, `CORS_ORIGINS=https://rabc.it2tranduongan20235256.id.vn`.
-3. Trong Render → Web Service → Settings → Custom Domains thêm `api.rabc.it2tranduongan20235256.id.vn`. Ghi lại địa chỉ `ten-dich-vu.onrender.com` của chính dịch vụ.
-4. Tại DNS Mắt Bão (nếu nameserver đang thực sự dùng Mắt Bão), thêm CNAME host `rabc` trỏ tới `USERNAME.github.io` và CNAME host `api.rabc` trỏ tới `ten-dich-vu.onrender.com`. Thay hai giá trị theo tài khoản/dịch vụ thực tế. Giữ nguyên bản ghi khác; kiểm tra bản ghi trùng trước khi thay đổi.
-5. Đợi DNS cập nhật; xác minh tên miền trên Render và GitHub, bật Enforce HTTPS trên GitHub khi khả dụng. Cập nhật quyền truy cập mạng MongoDB Atlas theo môi trường thực tế.
-6. Seed database online một lần từ máy đã cài phụ thuộc, dùng `MONGODB_URI` của database online trong môi trường chạy seed. Lệnh seed cập nhật các vai trò hệ thống, không xóa dữ liệu cũ và không đổi mật khẩu user đã tồn tại; kiểm tra đúng database trước khi chạy. Không ghi connection string vào repository hay terminal được chia sẻ.
-7. Kiểm tra đăng nhập và Postman với API online. Collection hiện mặc định local; đổi biến `baseUrl` thành `https://api.rabc.it2tranduongan20235256.id.vn/api/v1` khi chạy online.
-
-GitHub Pages và Render cần cấu hình custom domain trên dashboard; DNS hoặc workflow một mình không hoàn tất việc triển khai.
+Để nạp danh sách thật, đặt `SEED_USERS_FILE` trỏ tới một file JSON riêng nằm ngoài repository. File chứa mảng đối tượng có `email`, `fullName`, `password`, `roleCodes`. Đặt người nộp bài với `roleCodes: ["super-admin"]` ở đầu mảng. Khi seed database online, chạy `NODE_ENV=production SEED_USERS_FILE=/duong-dan-rieng/users.json npm run seed` trong `backend/` với `MONGODB_URI` của database đó. Lệnh này chỉ thêm tài khoản chưa tồn tại và tránh dùng mật khẩu minh họa trong file dữ liệu thật.

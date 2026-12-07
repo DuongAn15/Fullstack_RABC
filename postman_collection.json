@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Fullstack RBAC T01–T24",
-    "description": "Chạy trên CSDL thử nghiệm. Thiết lập bốn token và các ID biến collection bằng Postman trước khi chạy. newEmail phải chưa từng tồn tại (kể cả tài khoản đã xóa). T15 tạm gỡ và khôi phục vai trò manager; T17 xóa mềm user tạo ở T06. T21 inUseRoleId là một role tùy chỉnh đang được gán; T22 customRoleId là role tùy chỉnh. T13a/b tạo thành T13; T15a/b/c tạo thành T15; T17/b/c tạo thành T17.",
+    "description": "Chạy Collection Runner trên database kiểm thử đã seed. Chọn môi trường có baseUrl (mặc định local), bốn cặp admin/manager/auditor/member Email và Password. Thư mục Chuẩn bị lấy token và ID tự động. Đặt customRoleCode thành mã vai trò tùy chỉnh đang được gán (mặc định tro-giang). T15 tạm gỡ rồi khôi phục role của manager. T17 xóa mềm bản ghi được tạo ở T06. Không chạy trên dữ liệu thật.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -60,23 +60,241 @@
     {
       "key": "createdUserId",
       "value": ""
+    },
+    {
+      "key": "adminEmail",
+      "value": ""
+    },
+    {
+      "key": "adminPassword",
+      "value": ""
+    },
+    {
+      "key": "managerEmail",
+      "value": ""
+    },
+    {
+      "key": "managerPassword",
+      "value": ""
+    },
+    {
+      "key": "auditorEmail",
+      "value": ""
+    },
+    {
+      "key": "auditorPassword",
+      "value": ""
+    },
+    {
+      "key": "memberEmail",
+      "value": ""
+    },
+    {
+      "key": "memberPassword",
+      "value": ""
+    },
+    {
+      "key": "customRoleCode",
+      "value": "tro-giang"
     }
   ],
   "item": [
+    {
+      "name": "Chuẩn bị",
+      "item": [
+        {
+          "name": "Chuẩn bị · đăng nhập admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/tokens",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"grantType\": \"password\", \"email\": \"{{adminEmail}}\", \"password\": \"{{adminPassword}}\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) { pm.collectionVariables.set(\"adminToken\", pm.response.json().accessToken); }"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"newEmail\", \"rbac-test-\" + Date.now() + \"-\" + Math.random().toString(36).slice(2, 8) + \"@example.test\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Chuẩn bị · đăng nhập manager",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/tokens",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"grantType\": \"password\", \"email\": \"{{managerEmail}}\", \"password\": \"{{managerPassword}}\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) { pm.collectionVariables.set(\"managerToken\", pm.response.json().accessToken); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Chuẩn bị · đăng nhập auditor",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/tokens",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"grantType\": \"password\", \"email\": \"{{auditorEmail}}\", \"password\": \"{{auditorPassword}}\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) { pm.collectionVariables.set(\"auditorToken\", pm.response.json().accessToken); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Chuẩn bị · đăng nhập member",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/tokens",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"grantType\": \"password\", \"email\": \"{{memberEmail}}\", \"password\": \"{{memberPassword}}\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) { pm.collectionVariables.set(\"memberToken\", pm.response.json().accessToken); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Chuẩn bị · ID user-manager",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{managerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.collectionVariables.set(\"managerUserId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Chuẩn bị · ID vai trò",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/roles?limit=100"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const roles = pm.response.code === 200 ? pm.response.json().data : [];",
+                  "const required = { \"super-admin\": \"superAdminRoleId\", \"user-manager\": \"managerRoleId\", \"auditor\": \"auditorRoleId\", \"member\": \"memberRoleId\", [pm.variables.get(\"customRoleCode\")]: \"customRoleId\" };",
+                  "for (const [code, key] of Object.entries(required)) {",
+                  "  const role = roles.find(r => r.code === code);",
+                  "  pm.test(\"Có vai trò \" + code, () => pm.expect(role, code).to.exist);",
+                  "  if (role) pm.collectionVariables.set(key, role.id);",
+                  "  if (key === \"customRoleId\" && role) {",
+                  "    pm.test(\"Vai trò tùy chỉnh đang được sử dụng\", () => pm.expect(role.userCount).to.be.greaterThan(0));",
+                  "    pm.collectionVariables.set(\"inUseRoleId\", role.id);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
     {
       "name": "T01",
       "request": {
         "method": "GET",
         "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/users",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "users"
-          ]
-        }
+        "url": "{{baseUrl}}/users"
       },
       "event": [
         {
@@ -101,15 +319,7 @@
             "value": "Bearer {{memberToken}}"
           }
         ],
-        "url": {
-          "raw": "{{baseUrl}}/users",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "users"
-          ]
-        }
+        "url": "{{baseUrl}}/users"
       },
       "event": [
         {
@@ -134,15 +344,7 @@
             "value": "Bearer {{auditorToken}}"
           }
         ],
-        "url": {
-          "raw": "{{baseUrl}}/users?page=2&limit=3&sort=fullName",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "users?page=2&limit=3&sort=fullName"
-          ]
-        }
+        "url": "{{baseUrl}}/users?page=2&limit=3&sort=fullName"
       },
       "event": [
         {
@@ -150,7 +352,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Meta đúng và dữ liệu không vượt giới hạn\", () => { const {data, meta} = pm.response.json(); pm.expect(meta.page).to.eql(2); pm.expect(meta.limit).to.eql(3); pm.expect(meta.totalPages).to.eql(Math.max(1, Math.ceil(meta.totalItems / 3))); pm.expect(data.length).to.be.at.most(3); });"
             ]
           }
         }
@@ -166,15 +369,7 @@
             "value": "Bearer {{auditorToken}}"
           }
         ],
-        "url": {
-          "raw": "{{baseUrl}}/users?q=nguyen&status=active",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "users?q=nguyen&status=active"
-          ]
-        }
+        "url": "{{baseUrl}}/users?q=nguyen&status=active"
       },
       "event": [
         {
@@ -182,7 +377,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Bản ghi khớp từ khóa và trạng thái\", () => { const {data} = pm.response.json(); pm.expect(data.every(u => u.status === \"active\" && /nguyen/i.test(u.email + \" \" + u.fullName))).to.be.true; });"
             ]
           }
         }
@@ -198,15 +394,7 @@
             "value": "Bearer {{auditorToken}}"
           }
         ],
-        "url": {
-          "raw": "{{baseUrl}}/users?limit=500",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "users?limit=500"
-          ]
-        }
+        "url": "{{baseUrl}}/users?limit=500"
       },
       "event": [
         {
@@ -235,15 +423,7 @@
             "value": "application/json"
           }
         ],
-        "url": {
-          "raw": "{{baseUrl}}/users",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "users"
-          ]
-        },
+        "url": "{{baseUrl}}/users",
         "body": {
           "mode": "raw",
           "raw": "{\"email\": \"{{newEmail}}\", \"fullName\": \"Nguyen Test\", \"password\": \"Test@2026\"}"
@@ -257,7 +437,8 @@
             "exec": [
               "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
               "pm.collectionVariables.set(\"createdUserId\", pm.response.json().id);",
-              "pm.test(\"Có Location và không trả passwordHash\", () => { pm.expect(pm.response.headers.get(\"Location\")).to.exist; pm.expect(pm.response.json()).not.to.have.property(\"passwordHash\"); });"
+              "pm.test(\"Có Location và không trả passwordHash\", () => { pm.expect(pm.response.headers.get(\"Location\")).to.exist; pm.expect(pm.response.json()).not.to.have.property(\"passwordHash\"); });",
+              "if (pm.response.code === 201) pm.collectionVariables.set(\"createdUserSnapshot\", JSON.stringify(pm.response.json()));"
             ]
           }
         }
@@ -277,15 +458,7 @@
             "value": "application/json"
           }
         ],
-        "url": {
-          "raw": "{{baseUrl}}/users",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "users"
-          ]
-        },
+        "url": "{{baseUrl}}/users",
         "body": {
           "mode": "raw",
           "raw": "{\"email\": \"{{newEmail}}\", \"fullName\": \"Nguyen Test\", \"password\": \"Test@2026\"}"
@@ -318,15 +491,7 @@
             "value": "application/json"
           }
         ],
-        "url": {
-          "raw": "{{baseUrl}}/users",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "users"
-          ]
-        },
+        "url": "{{baseUrl}}/users",
         "body": {
           "mode": "raw",
           "raw": "{\"email\": \"weak@example.com\", \"fullName\": \"Nguyen Test\", \"password\": \"123\"}"
@@ -360,15 +525,7 @@
             "value": "application/json"
           }
         ],
-        "url": {
-          "raw": "{{baseUrl}}/users",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "users"
-          ]
-        },
+        "url": "{{baseUrl}}/users",
         "body": {
           "mode": "raw",
           "raw": "{\"email\": \"escalation@example.com\", \"fullName\": \"Nguyen Test\", \"password\": \"Test@2026\", \"roleIds\": [\"{{superAdminRoleId}}\"]}"
@@ -401,16 +558,7 @@
             "value": "application/json"
           }
         ],
-        "url": {
-          "raw": "{{baseUrl}}/users/{{createdUserId}}",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "users",
-            "{{createdUserId}}"
-          ]
-        },
+        "url": "{{baseUrl}}/users/{{createdUserId}}",
         "body": {
           "mode": "raw",
           "raw": "{\"phone\": \"+84911222333\"}"
@@ -422,7 +570,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"PATCH chỉ đổi điện thoại\", () => { const before = JSON.parse(pm.collectionVariables.get(\"createdUserSnapshot\")); const after = pm.response.json(); pm.expect(after.phone).to.eql(\"+84911222333\"); for (const field of [\"id\", \"email\", \"fullName\", \"status\", \"roles\", \"createdAt\", \"lastLoginAt\"]) pm.expect(after[field], field).to.eql(before[field]); });"
             ]
           }
         }
@@ -442,16 +591,7 @@
             "value": "application/json"
           }
         ],
-        "url": {
-          "raw": "{{baseUrl}}/users/{{createdUserId}}",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "users",
-            "{{createdUserId}}"
-          ]
-        },
+        "url": "{{baseUrl}}/users/{{createdUserId}}",
         "body": {
           "mode": "raw",
           "raw": "{\"roles\": []}"
@@ -485,16 +625,7 @@
             "value": "application/json"
           }
         ],
-        "url": {
-          "raw": "{{baseUrl}}/users/{{managerUserId}}",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "users",
-            "{{managerUserId}}"
-          ]
-        },
+        "url": "{{baseUrl}}/users/{{managerUserId}}",
         "body": {
           "mode": "raw",
           "raw": "{\"status\": \"locked\"}"
@@ -523,18 +654,7 @@
             "value": "Bearer {{managerToken}}"
           }
         ],
-        "url": {
-          "raw": "{{baseUrl}}/users/{{createdUserId}}/roles/{{auditorRoleId}}",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "users",
-            "{{createdUserId}}",
-            "roles",
-            "{{auditorRoleId}}"
-          ]
-        }
+        "url": "{{baseUrl}}/users/{{createdUserId}}/roles/{{auditorRoleId}}"
       },
       "event": [
         {
@@ -542,7 +662,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+              "pm.test(\"204 không có body\", () => pm.expect(pm.response.text()).to.eql(\"\"));"
             ]
           }
         }
@@ -558,18 +679,7 @@
             "value": "Bearer {{managerToken}}"
           }
         ],
-        "url": {
-          "raw": "{{baseUrl}}/users/{{createdUserId}}/roles/{{auditorRoleId}}",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "users",
-            "{{createdUserId}}",
-            "roles",
-            "{{auditorRoleId}}"
-          ]
-        }
+        "url": "{{baseUrl}}/users/{{createdUserId}}/roles/{{auditorRoleId}}"
       },
       "event": [
         {
@@ -577,7 +687,33 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+              "pm.test(\"204 không có body\", () => pm.expect(pm.response.text()).to.eql(\"\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "T13c kiểm tra vai trò",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{managerToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/users/{{createdUserId}}/roles"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Vai trò auditor chỉ xuất hiện một lần\", () => { const id = pm.collectionVariables.get(\"auditorRoleId\"); pm.expect(pm.response.json().data.filter(role => role.id === id)).to.have.lengthOf(1); });"
             ]
           }
         }
@@ -593,18 +729,7 @@
             "value": "Bearer {{managerToken}}"
           }
         ],
-        "url": {
-          "raw": "{{baseUrl}}/users/{{createdUserId}}/roles/{{superAdminRoleId}}",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "users",
-            "{{createdUserId}}",
-            "roles",
-            "{{superAdminRoleId}}"
-          ]
-        }
+        "url": "{{baseUrl}}/users/{{createdUserId}}/roles/{{superAdminRoleId}}"
       },
       "event": [
         {
@@ -629,18 +754,7 @@
             "value": "Bearer {{adminToken}}"
           }
         ],
-        "url": {
-          "raw": "{{baseUrl}}/users/{{managerUserId}}/roles/{{managerRoleId}}",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "users",
-            "{{managerUserId}}",
-            "roles",
-            "{{managerRoleId}}"
-          ]
-        }
+        "url": "{{baseUrl}}/users/{{managerUserId}}/roles/{{managerRoleId}}"
       },
       "event": [
         {
@@ -648,7 +762,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+              "pm.test(\"204 không có body\", () => pm.expect(pm.response.text()).to.eql(\"\"));"
             ]
           }
         }
@@ -664,15 +779,7 @@
             "value": "Bearer {{managerToken}}"
           }
         ],
-        "url": {
-          "raw": "{{baseUrl}}/users",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "users"
-          ]
-        }
+        "url": "{{baseUrl}}/users"
       },
       "event": [
         {
@@ -697,18 +804,7 @@
             "value": "Bearer {{adminToken}}"
           }
         ],
-        "url": {
-          "raw": "{{baseUrl}}/users/{{managerUserId}}/roles/{{managerRoleId}}",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "users",
-            "{{managerUserId}}",
-            "roles",
-            "{{managerRoleId}}"
-          ]
-        }
+        "url": "{{baseUrl}}/users/{{managerUserId}}/roles/{{managerRoleId}}"
       },
       "event": [
         {
@@ -716,7 +812,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+              "pm.test(\"204 không có body\", () => pm.expect(pm.response.text()).to.eql(\"\"));"
             ]
           }
         }
@@ -732,16 +829,7 @@
             "value": "Bearer {{managerToken}}"
           }
         ],
-        "url": {
-          "raw": "{{baseUrl}}/users/{{createdUserId}}",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "users",
-            "{{createdUserId}}"
-          ]
-        }
+        "url": "{{baseUrl}}/users/{{createdUserId}}"
       },
       "event": [
         {
@@ -766,16 +854,7 @@
             "value": "Bearer {{adminToken}}"
           }
         ],
-        "url": {
-          "raw": "{{baseUrl}}/users/{{createdUserId}}",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "users",
-            "{{createdUserId}}"
-          ]
-        }
+        "url": "{{baseUrl}}/users/{{createdUserId}}"
       },
       "event": [
         {
@@ -783,7 +862,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+              "pm.test(\"204 không có body\", () => pm.expect(pm.response.text()).to.eql(\"\"));"
             ]
           }
         }
@@ -799,16 +879,7 @@
             "value": "Bearer {{adminToken}}"
           }
         ],
-        "url": {
-          "raw": "{{baseUrl}}/users/{{createdUserId}}",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "users",
-            "{{createdUserId}}"
-          ]
-        }
+        "url": "{{baseUrl}}/users/{{createdUserId}}"
       },
       "event": [
         {
@@ -833,16 +904,7 @@
             "value": "application/json"
           }
         ],
-        "url": {
-          "raw": "{{baseUrl}}/auth/tokens",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "auth",
-            "tokens"
-          ]
-        },
+        "url": "{{baseUrl}}/auth/tokens",
         "body": {
           "mode": "raw",
           "raw": "{\"grantType\": \"password\", \"email\": \"{{newEmail}}\", \"password\": \"Test@2026\"}"
@@ -871,16 +933,7 @@
             "value": "Bearer {{adminToken}}"
           }
         ],
-        "url": {
-          "raw": "{{baseUrl}}/users/abc",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "users",
-            "abc"
-          ]
-        }
+        "url": "{{baseUrl}}/users/abc"
       },
       "event": [
         {
@@ -909,15 +962,7 @@
             "value": "application/json"
           }
         ],
-        "url": {
-          "raw": "{{baseUrl}}/roles",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "roles"
-          ]
-        },
+        "url": "{{baseUrl}}/roles",
         "body": {
           "mode": "raw",
           "raw": "{\"code\": \"member\", \"name\": \"Duplicate\", \"permissions\": []}"
@@ -950,17 +995,7 @@
             "value": "application/json"
           }
         ],
-        "url": {
-          "raw": "{{baseUrl}}/roles/{{memberRoleId}}/permissions",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "roles",
-            "{{memberRoleId}}",
-            "permissions"
-          ]
-        },
+        "url": "{{baseUrl}}/roles/{{memberRoleId}}/permissions",
         "body": {
           "mode": "raw",
           "raw": "{\"permissions\": []}"
@@ -989,16 +1024,7 @@
             "value": "Bearer {{adminToken}}"
           }
         ],
-        "url": {
-          "raw": "{{baseUrl}}/roles/{{inUseRoleId}}",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "roles",
-            "{{inUseRoleId}}"
-          ]
-        }
+        "url": "{{baseUrl}}/roles/{{inUseRoleId}}"
       },
       "event": [
         {
@@ -1027,17 +1053,7 @@
             "value": "application/json"
           }
         ],
-        "url": {
-          "raw": "{{baseUrl}}/roles/{{customRoleId}}/permissions",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "roles",
-            "{{customRoleId}}",
-            "permissions"
-          ]
-        },
+        "url": "{{baseUrl}}/roles/{{customRoleId}}/permissions",
         "body": {
           "mode": "raw",
           "raw": "{\"permissions\": [\"users:fly\"]}"
@@ -1070,15 +1086,7 @@
             "value": "admin"
           }
         ],
-        "url": {
-          "raw": "{{baseUrl}}/users",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "users"
-          ]
-        }
+        "url": "{{baseUrl}}/users"
       },
       "event": [
         {
@@ -1107,15 +1115,7 @@
             "value": "application/json"
           }
         ],
-        "url": {
-          "raw": "{{baseUrl}}/users",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "users"
-          ]
-        },
+        "url": "{{baseUrl}}/users",
         "body": {
           "mode": "raw",
           "raw": "{ invalid json"
