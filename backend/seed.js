@@ -1,4 +1,5 @@
 require('dotenv').config();
+const { readFile } = require('node:fs/promises');
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 const { Permission, Role, User } = require('./models');
@@ -9,21 +10,80 @@ const roles = [
   { code:'auditor', name:'Kiểm toán viên', permissions:['users:read','roles:read','permissions:read'] },
   { code:'member', name:'Thành viên', permissions:[] }
 ];
-// Thay dữ liệu minh họa bằng thông tin thật theo mục 1.11 của đề.
-const users = [
-  ['admin@sis.hust.edu.vn','Quản trị viên','super-admin'],
-  ['manager@sis.hust.edu.vn','Quản lý người dùng','user-manager'],
-  ['auditor@sis.hust.edu.vn','Kiểm toán viên','auditor'],
-  ['member@sis.hust.edu.vn','Thành viên','member']
-];
+const customRole = {
+  code: 'tro-giang',
+  name: 'Trợ giảng',
+  description: 'Vai trò tùy chỉnh dùng để minh họa quyền xem danh sách người dùng.',
+  permissions: ['users:read'],
+  isSystem: false,
+};
+
+const demoUsers = [
+  { email: 'admin@sis.hust.edu.vn', fullName: 'Quản trị viên minh họa', roleCodes: ['super-admin'] },
+  { email: 'manager@sis.hust.edu.vn', fullName: 'Quản lý minh họa', roleCodes: ['user-manager'] },
+  { email: 'auditor@sis.hust.edu.vn', fullName: 'Kiểm toán viên minh họa', roleCodes: ['auditor'] },
+  { email: 'member@sis.hust.edu.vn', fullName: 'Thành viên minh họa', roleCodes: ['member'] },
+  { email: 'nguyen.trogiang@example.test', fullName: 'Nguyễn Trợ Giảng', roleCodes: ['tro-giang'] },
+].map(user => ({ ...user, password: 'Admin@2026' }));
+
+async function readUsers() {
+  const source = process.env.SEED_USERS_FILE;
+  if (!source && process.env.NODE_ENV === 'production') {
+    throw new Error('Cần SEED_USERS_FILE để seed dữ liệu production.');
+  }
+  const users = source ? JSON.parse(await readFile(source, 'utf8')) : demoUsers;
+  const allowedRoles = new Set([...roles.map(role => role.code), customRole.code]);
+  const isValid = user => user
+    && typeof user.email === 'string' && /^\S+@\S+\.\S+$/.test(user.email.trim())
+    && typeof user.fullName === 'string' && user.fullName.trim().length >= 2 && user.fullName.trim().length <= 100
+    && typeof user.password === 'string' && /^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/.test(user.password)
+    && (!source || user.password !== 'Admin@2026')
+    && Array.isArray(user.roleCodes) && user.roleCodes.length > 0
+    && user.roleCodes.every(code => allowedRoles.has(code));
+  if (!Array.isArray(users) || !users.every(isValid)) throw new Error('Danh sách seed chứa dữ liệu không hợp lệ.');
+  if (!users.some(user => user.roleCodes.includes('super-admin'))) throw new Error('Cần ít nhất một tài khoản super-admin trong seed.');
+  const emails = users.map(user => user.email.trim().toLowerCase());
+  if (emails.length !== new Set(emails).size) throw new Error('Trùng email trong danh sách seed.');
+  return users;
+}
+
 async function main() {
   if (!process.env.MONGODB_URI) throw new Error('Thiếu MONGODB_URI');
+  const users = await readUsers();
   await mongoose.connect(process.env.MONGODB_URI);
-  for (const [code, description] of Object.entries(descriptions)) { const [resource, action] = code.split(':'); await Permission.updateOne({code}, {$set:{resource,action,description}}, {upsert:true}); }
-  for (const role of roles) await Role.updateOne({code:role.code}, {$set:{...role,isSystem:true}}, {upsert:true});
-  const hash = await bcrypt.hash('Admin@2026', 10);
-  for (const [email, fullName, code] of users) { const role = await Role.findOne({code}); await User.updateOne({email}, {$setOnInsert:{email,fullName,passwordHash:hash,roles:[role._id]}}, {upsert:true}); }
-  console.log('Seed hoàn tất. Tài khoản mẫu dùng mật khẩu Admin@2026.');
-  await mongoose.disconnect();
+  try {
+    await Promise.all([User.init(), Role.init(), Permission.init()]);
+    for (const [code, description] of Object.entries(descriptions)) {
+      const [resource, action] = code.split(':');
+      await Permission.updateOne({ code }, { $set: { resource, action, description } }, { upsert: true });
+    }
+    for (const role of roles) {
+      await Role.updateOne({ code: role.code }, { $set: { ...role, isSystem: true } }, { upsert: true });
+    }
+    await Role.updateOne({ code: customRole.code }, { $setOnInsert: customRole }, { upsert: true });
+    const roleIds = new Map((await Role.find()).map(role => [role.code, role._id]));
+    // Thứ tự mặc định của danh sách là mới nhất trước. Tạo tài khoản đầu vào đầu tiên sau cùng.
+    for (const { email, fullName, password, roleCodes } of [...users].reverse()) {
+      const normalizedEmail = email.trim().toLowerCase();
+      if (await User.exists({ email: normalizedEmail })) continue;
+      await User.updateOne(
+        { email: normalizedEmail },
+        { $setOnInsert: {
+          email: normalizedEmail,
+          fullName: fullName.trim(),
+          passwordHash: await bcrypt.hash(password, 10),
+          roles: [...new Set(roleCodes)].map(code => roleIds.get(code)),
+        } },
+        { upsert: true },
+      );
+    }
+    console.log('Seed hoàn tất.');
+  } finally {
+    await mongoose.disconnect();
+  }
 }
-main().catch(async err => { console.error(err.message); await mongoose.disconnect(); process.exitCode = 1; });
+
+main().catch(error => {
+  console.error(error.message);
+  process.exitCode = 1;
+});
